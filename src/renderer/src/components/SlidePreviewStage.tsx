@@ -12,10 +12,60 @@ const FONT_MAP: Record<LiveProjectionState['theme']['fontFamily'], string> = {
   mono: "'Cascadia Code', Consolas, monospace"
 }
 
+const AURORA_COLORS = [
+  'rgba(56, 189, 248, 0.28)',
+  'rgba(16, 185, 129, 0.24)',
+  'rgba(99, 102, 241, 0.22)',
+  'rgba(250, 204, 21, 0.16)'
+] as const
+
+const OCEAN_COLORS = [
+  'rgba(6, 182, 212, 0.28)',
+  'rgba(20, 184, 166, 0.22)',
+  'rgba(59, 130, 246, 0.20)',
+  'rgba(14, 116, 144, 0.25)',
+  'rgba(8, 145, 178, 0.18)'
+] as const
+
+const SUNSET_ORBS = [
+  { color: '244, 114, 182', speed: 0.5, r: 0.55 },
+  { color: '217, 70, 239', speed: -0.4, r: 0.48 },
+  { color: '251, 146, 60', speed: 0.6, r: 0.35 }
+] as const
+
+const NEBULA_ORBS = [
+  { color: '192, 132, 252', speed: 0.7, r: 0.48 },
+  { color: '56, 189, 248', speed: -0.55, r: 0.42 },
+  { color: '244, 114, 182', speed: 0.45, r: 0.38 }
+] as const
+
+const FONT_FIT_CACHE_MAX = 160
+const fontFitCache = new Map<string, number>()
+
+function getCachedFontFit(key: string): number | undefined {
+  const hit = fontFitCache.get(key)
+  if (hit !== undefined) {
+    fontFitCache.delete(key)
+    fontFitCache.set(key, hit)
+  }
+  return hit
+}
+
+function setCachedFontFit(key: string, px: number): void {
+  if (fontFitCache.has(key)) {
+    fontFitCache.delete(key)
+  } else if (fontFitCache.size >= FONT_FIT_CACHE_MAX) {
+    const oldest = fontFitCache.keys().next().value
+    if (oldest !== undefined) fontFitCache.delete(oldest)
+  }
+  fontFitCache.set(key, px)
+}
+
 export interface MotionVideoBackgroundProps {
   value: string
   blurPx?: number | undefined
   playing?: boolean | undefined
+  compact?: boolean | undefined
   muted?: boolean | undefined
   loop?: boolean | undefined
   restartTrigger?: number | undefined
@@ -26,14 +76,14 @@ export interface MotionVideoBackgroundProps {
 
 /**
  * Renderiza un fondo de video en movimiento:
- * - Soporta los 4 videos animados predeterminados ("motion:aurora", "motion:particles", "motion:rays", "motion:nebula")
- *   a 60fps en lienzo HTML5 sin requerir internet.
+ * - Soporta los fondos animados predeterminados ("motion:*") en lienzo HTML5 optimizado por FPS/resolución sin requerir internet.
  * - Soporta archivos de video locales (.mp4, .webm, data:video/...).
  */
 export function MotionVideoBackground({
   value,
   blurPx = 0,
   playing = true,
+  compact = false,
   muted = true,
   loop = true,
   restartTrigger,
@@ -91,7 +141,7 @@ export function MotionVideoBackground({
     if (!canvas) return
     let ctx: CanvasRenderingContext2D | null = null
     try {
-      ctx = canvas.getContext('2d')
+      ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) ?? canvas.getContext('2d')
     } catch {
       ctx = null
     }
@@ -99,13 +149,18 @@ export function MotionVideoBackground({
 
     let animId = 0
     const start = performance.now()
+    let lastDraw = 0
+    // Capar FPS según contexto para evitar saturar CPUs/GPUs integradas (20fps cabina, 30fps proyección)
+    const minFrameMs = compact ? 50 : 33
     const variant = value.replace('motion:', '')
+    const xStep = compact || !playing ? 16 : 14
 
-    const renderFrame = (now: number): void => {
+    const drawScene = (now: number): void => {
       const t = (now - start) / 1000
       const w = canvas.width
       const h = canvas.height
-      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = '#050814'
+      ctx.fillRect(0, 0, w, h)
 
       if (variant === 'aurora') {
         const bg = ctx.createLinearGradient(0, 0, w, h)
@@ -119,7 +174,7 @@ export function MotionVideoBackground({
           ctx.beginPath()
           const yBase = h * (0.28 + i * 0.16)
           ctx.moveTo(0, h)
-          for (let x = 0; x <= w; x += 12) {
+          for (let x = 0; x <= w; x += xStep) {
             const y =
               yBase +
               Math.sin(x * 0.014 + t * (1.2 + i * 0.3) + i) * (h * 0.12) +
@@ -129,13 +184,7 @@ export function MotionVideoBackground({
           ctx.lineTo(w, h)
           ctx.closePath()
           const waveGrad = ctx.createLinearGradient(0, yBase - h * 0.2, 0, h)
-          const colors = [
-            'rgba(56, 189, 248, 0.28)',
-            'rgba(16, 185, 129, 0.24)',
-            'rgba(99, 102, 241, 0.22)',
-            'rgba(250, 204, 21, 0.16)'
-          ]
-          waveGrad.addColorStop(0, colors[i % colors.length] ?? 'rgba(56,189,248,0.25)')
+          waveGrad.addColorStop(0, AURORA_COLORS[i % AURORA_COLORS.length] ?? 'rgba(56,189,248,0.25)')
           waveGrad.addColorStop(1, 'rgba(4, 11, 26, 0.02)')
           ctx.fillStyle = waveGrad
           ctx.fill()
@@ -148,11 +197,12 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        for (let i = 0; i < 36; i++) {
+        const count = compact ? 18 : 28
+        for (let i = 0; i < count; i++) {
           const seed = i * 17.37
           const px = ((seed * 43.1 + Math.sin(t * 0.7 + i) * 28) % w + w) % w
           const py = ((h - ((t * (18 + (i % 7) * 5) + seed * 29) % (h + 40))) + h + 20) % (h + 20) - 10
-          const radius = 2 + (i % 5) * 1.8
+          const radius = (compact ? 1.5 : 2) + (i % 5) * 1.4
           const alpha = 0.25 + 0.45 * Math.abs(Math.sin(t * 1.5 + i))
           const glow = ctx.createRadialGradient(px, py, 0, px, py, radius * 3.2)
           glow.addColorStop(0, `rgba(253, 224, 71, ${alpha.toFixed(2)})`)
@@ -189,7 +239,6 @@ export function MotionVideoBackground({
           ctx.fill()
         }
       } else if (variant === 'ocean') {
-        // Océano de Gracia: Ondas profundas azul cian y turquesa
         const bg = ctx.createLinearGradient(0, 0, 0, h)
         bg.addColorStop(0, '#031926')
         bg.addColorStop(0.5, '#06283d')
@@ -201,21 +250,19 @@ export function MotionVideoBackground({
           ctx.beginPath()
           const yBase = h * (0.35 + i * 0.14)
           ctx.moveTo(0, h)
-          for (let x = 0; x <= w; x += 15) {
+          for (let x = 0; x <= w; x += xStep) {
             const y = yBase + Math.sin(x * 0.012 + t * (0.9 + i * 0.25) + i * 1.5) * (h * 0.09) + Math.cos(x * 0.006 - t * 0.6) * (h * 0.05)
             ctx.lineTo(x, y)
           }
           ctx.lineTo(w, h)
           ctx.closePath()
           const grad = ctx.createLinearGradient(0, yBase - h * 0.15, 0, h)
-          const c = ['rgba(6, 182, 212, 0.28)', 'rgba(20, 184, 166, 0.22)', 'rgba(59, 130, 246, 0.20)', 'rgba(14, 116, 144, 0.25)', 'rgba(8, 145, 178, 0.18)']
-          grad.addColorStop(0, c[i % c.length] ?? 'rgba(6, 182, 212, 0.2)')
+          grad.addColorStop(0, OCEAN_COLORS[i % OCEAN_COLORS.length] ?? 'rgba(6, 182, 212, 0.2)')
           grad.addColorStop(1, 'rgba(2, 11, 18, 0.05)')
           ctx.fillStyle = grad
           ctx.fill()
         }
       } else if (variant === 'fire') {
-        // Fuego Santo: Destellos cálidos ascendentes naranja y ámbar
         const bg = ctx.createRadialGradient(w * 0.5, h * 0.8, 20, w * 0.5, h * 0.5, w * 0.7)
         bg.addColorStop(0, '#3b1204')
         bg.addColorStop(0.6, '#180702')
@@ -223,11 +270,12 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        for (let i = 0; i < 40; i++) {
+        const count = compact ? 18 : 30
+        for (let i = 0; i < count; i++) {
           const seed = i * 23.19
           const px = ((seed * 37.3 + Math.sin(t * 1.2 + i) * 35) % w + w) % w
           const py = ((h - ((t * (25 + (i % 6) * 8) + seed * 31) % (h + 50))) + h + 25) % (h + 50) - 20
-          const radius = 2 + (i % 4) * 2.2
+          const radius = (compact ? 1.5 : 2) + (i % 4) * 1.7
           const alpha = 0.3 + 0.5 * Math.abs(Math.sin(t * 2.0 + i))
           const glow = ctx.createRadialGradient(px, py, 0, px, py, radius * 3.5)
           glow.addColorStop(0, `rgba(251, 146, 60, ${alpha.toFixed(2)})`)
@@ -239,7 +287,6 @@ export function MotionVideoBackground({
           ctx.fill()
         }
       } else if (variant === 'stars') {
-        // Cielo Estrellado: Galaxia profunda con estrellas titilantes
         const bg = ctx.createRadialGradient(w * 0.5, h * 0.4, 10, w * 0.5, h * 0.5, w * 0.9)
         bg.addColorStop(0, '#150a2b')
         bg.addColorStop(0.5, '#0a0518')
@@ -247,20 +294,20 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        for (let i = 0; i < 45; i++) {
+        const count = compact ? 24 : 36
+        for (let i = 0; i < count; i++) {
           const sx = ((i * 123.45) % w + w) % w
           const sy = ((i * 789.01) % h + h) % h
           const twinkle = 0.2 + 0.8 * Math.abs(Math.sin(t * 1.5 + i * 0.8))
-          const starGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, 3.5)
+          const starGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, 3.2)
           starGrad.addColorStop(0, `rgba(216, 180, 254, ${twinkle.toFixed(2)})`)
           starGrad.addColorStop(1, 'rgba(168, 85, 247, 0)')
           ctx.fillStyle = starGrad
           ctx.beginPath()
-          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2)
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2)
           ctx.fill()
         }
       } else if (variant === 'sunset') {
-        // Atardecer Celestial: Degradado dinámico rosa, púrpura y magenta suave
         const bg = ctx.createLinearGradient(0, 0, w, h)
         bg.addColorStop(0, '#2e0827')
         bg.addColorStop(0.5, '#17061d')
@@ -268,12 +315,9 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        const orbs = [
-          { color: '244, 114, 182', speed: 0.5, r: 0.55 },
-          { color: '217, 70, 239', speed: -0.4, r: 0.48 },
-          { color: '251, 146, 60', speed: 0.6, r: 0.35 }
-        ]
-        orbs.forEach((orb, idx) => {
+        for (let idx = 0; idx < SUNSET_ORBS.length; idx++) {
+          const orb = SUNSET_ORBS[idx]
+          if (!orb) continue
           const cx = w * (0.5 + 0.25 * Math.sin(t * orb.speed + idx * 2.3))
           const cy = h * (0.5 + 0.22 * Math.cos(t * (orb.speed * 1.1) + idx * 1.9))
           const rad = Math.max(w, h) * orb.r
@@ -283,9 +327,8 @@ export function MotionVideoBackground({
           g.addColorStop(1, `rgba(${orb.color}, 0)`)
           ctx.fillStyle = g
           ctx.fillRect(0, 0, w, h)
-        })
+        }
       } else if (variant === 'amber') {
-        // Destellos Ámbar: Partículas luminosas flotantes doradas en cámara lenta
         const bg = ctx.createLinearGradient(0, 0, 0, h)
         bg.addColorStop(0, '#1c1607')
         bg.addColorStop(0.6, '#0f0c04')
@@ -293,22 +336,22 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        for (let i = 0; i < 30; i++) {
+        const count = compact ? 16 : 24
+        for (let i = 0; i < count; i++) {
           const seed = i * 31.41
           const px = ((seed * 53.7 + Math.cos(t * 0.5 + i) * 40) % w + w) % w
           const py = ((seed * 89.1 + Math.sin(t * 0.4 + i) * 35) % h + h) % h
           const alpha = 0.2 + 0.6 * Math.abs(Math.sin(t * 1.1 + i))
-          const glow = ctx.createRadialGradient(px, py, 0, px, py, 14)
+          const glow = ctx.createRadialGradient(px, py, 0, px, py, 11)
           glow.addColorStop(0, `rgba(250, 204, 21, ${alpha.toFixed(2)})`)
           glow.addColorStop(0.4, `rgba(234, 179, 8, ${(alpha * 0.4).toFixed(2)})`)
           glow.addColorStop(1, 'rgba(234, 179, 8, 0)')
           ctx.fillStyle = glow
           ctx.beginPath()
-          ctx.arc(px, py, 14, 0, Math.PI * 2)
+          ctx.arc(px, py, 11, 0, Math.PI * 2)
           ctx.fill()
         }
       } else if (variant === 'emerald') {
-        // Manantial Esmeralda: Ondas serenas de vida y esperanza verde esmeralda
         const bg = ctx.createLinearGradient(0, 0, 0, h)
         bg.addColorStop(0, '#041c14')
         bg.addColorStop(0.55, '#02120d')
@@ -320,7 +363,7 @@ export function MotionVideoBackground({
           ctx.beginPath()
           const yBase = h * (0.32 + i * 0.16)
           ctx.moveTo(0, h)
-          for (let x = 0; x <= w; x += 15) {
+          for (let x = 0; x <= w; x += xStep) {
             const y = yBase + Math.sin(x * 0.01 + t * (0.8 + i * 0.2) + i) * (h * 0.1)
             ctx.lineTo(x, y)
           }
@@ -333,7 +376,6 @@ export function MotionVideoBackground({
           ctx.fill()
         }
       } else {
-        // nebula
         const bg = ctx.createLinearGradient(0, 0, w, h)
         bg.addColorStop(0, '#170b2c')
         bg.addColorStop(0.5, '#0f172a')
@@ -341,12 +383,9 @@ export function MotionVideoBackground({
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
-        const orbs = [
-          { color: '192, 132, 252', speed: 0.7, r: 0.48 },
-          { color: '56, 189, 248', speed: -0.55, r: 0.42 },
-          { color: '244, 114, 182', speed: 0.45, r: 0.38 }
-        ]
-        orbs.forEach((orb, idx) => {
+        for (let idx = 0; idx < NEBULA_ORBS.length; idx++) {
+          const orb = NEBULA_ORBS[idx]
+          if (!orb) continue
           const cx = w * (0.5 + 0.28 * Math.cos(t * orb.speed + idx * 2.1))
           const cy = h * (0.5 + 0.24 * Math.sin(t * (orb.speed * 1.2) + idx * 1.7))
           const rad = Math.max(w, h) * orb.r
@@ -356,28 +395,37 @@ export function MotionVideoBackground({
           g.addColorStop(1, `rgba(${orb.color}, 0)`)
           ctx.fillStyle = g
           ctx.fillRect(0, 0, w, h)
-        })
+        }
       }
+    }
 
-      if (playing) animId = window.requestAnimationFrame(renderFrame)
+    const renderLoop = (now: number): void => {
+      if (!document.hidden && now - lastDraw >= minFrameMs) {
+        lastDraw = now
+        drawScene(now)
+      }
+      if (playing) animId = window.requestAnimationFrame(renderLoop)
     }
 
     if (playing) {
-      animId = window.requestAnimationFrame(renderFrame)
+      drawScene(start)
+      lastDraw = start
+      animId = window.requestAnimationFrame(renderLoop)
     } else {
-      // Sin reproducción (p. ej. miniaturas inactivas): un único fotograma fijo
-      // en lugar de mantener un bucle de 60 fps por cada swatch.
-      renderFrame(start + 2000)
+      // Sin reproducción (miniaturas estáticas): un único fotograma fijo
+      drawScene(start + 2000)
     }
     return () => window.cancelAnimationFrame(animId)
-  }, [isBuiltinMotion, playing, value])
+  }, [isBuiltinMotion, playing, compact, value])
 
   if (isBuiltinMotion) {
+    const canvasWidth = !playing ? 192 : compact ? 384 : 640
+    const canvasHeight = !playing ? 108 : compact ? 216 : 360
     return (
       <canvas
         ref={canvasRef}
-        width={960}
-        height={540}
+        width={canvasWidth}
+        height={canvasHeight}
         aria-hidden="true"
         style={{
           position: 'absolute',
@@ -582,6 +630,7 @@ export function SlidePreviewStage({
   const userScalePct = theme.fontScale
   const isAutoFit = theme.autoFit !== false
   const slideLinesKey = currentSlide?.lines.join('\n')
+  const slideParallelKey = currentSlide?.parallelLines?.join('\n') ?? ''
 
   // Cálculo analítico óptimo inicial / fallback para SSR y JSDOM
   const optimalFont = useMemo(() => {
@@ -599,25 +648,44 @@ export function SlidePreviewStage({
 
   const stageRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const lastStageSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
   const [measuredFontSizePx, setMeasuredFontSizePx] = useState<number | null>(null)
   const [resizeTick, setResizeTick] = useState(0)
 
-  // Observador de cambio de tamaño de ventana / resolución / monitor de proyección
-  // y re-adjunte cuando cambia el modo (de logo/clear/black/imagen a texto en vivo)
+  // Observador de cambio de tamaño coalescido por rAF para no disparar mediciones DOM por píxel
   useEffect(() => {
     const stage = stageRef.current
-    const onWinResize = (): void => setResizeTick((t) => t + 1)
-    window.addEventListener('resize', onWinResize)
-    if (!stage || typeof ResizeObserver === 'undefined') {
-      return () => window.removeEventListener('resize', onWinResize)
+    let rafId = 0
+    const scheduleMeasure = (): void => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0
+        const rect = stageRef.current?.getBoundingClientRect()
+        if (!rect) {
+          setResizeTick((t) => t + 1)
+          return
+        }
+        const w = Math.round(rect.width)
+        const h = Math.round(rect.height)
+        if (w !== lastStageSizeRef.current.w || h !== lastStageSizeRef.current.h) {
+          lastStageSizeRef.current = { w, h }
+          setResizeTick((t) => t + 1)
+        }
+      })
     }
-    const ro = new ResizeObserver(() => {
-      setResizeTick((t) => t + 1)
-    })
+    window.addEventListener('resize', scheduleMeasure)
+    if (!stage || typeof ResizeObserver === 'undefined') {
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId)
+        window.removeEventListener('resize', scheduleMeasure)
+      }
+    }
+    const ro = new ResizeObserver(scheduleMeasure)
     ro.observe(stage)
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
       ro.disconnect()
-      window.removeEventListener('resize', onWinResize)
+      window.removeEventListener('resize', scheduleMeasure)
     }
   }, [mode, currentSlide?.imageUrl, live.theme.stageViewMode])
 
@@ -663,6 +731,29 @@ export function SlidePreviewStage({
     // Cinta de alerta flotante si está activa
     const tickerEl = stage.querySelector<HTMLElement>('.slide-stage__ticker')
     const tickerH = tickerEl ? tickerEl.offsetHeight + (compact ? 2 : 10) : 0
+
+    // Consultar caché LRU antes de forzar 10 reflows de medición binaria en el DOM
+    const fitCacheKey = [
+      Math.round(stageW),
+      Math.round(stageH),
+      Math.round(padTop),
+      tickerH,
+      theme.fontFamily,
+      isUppercase ? 1 : 0,
+      live.theme.lowerThirds ? 1 : 0,
+      theme.textBoxBg ? 1 : 0,
+      live.theme.countdownEndIso ? 1 : 0,
+      currentSlide?.sourceKind ?? '',
+      currentSlide?.sourceTitle ?? '',
+      slideParallelKey,
+      slideLinesKey ?? ''
+    ].join('|')
+    const cachedPx = getCachedFontFit(fitCacheKey)
+    if (cachedPx !== undefined) {
+      body.style.fontSize = `${cachedPx}px`
+      setMeasuredFontSizePx((prev) => (prev === cachedPx ? prev : cachedPx))
+      return
+    }
 
     // Alto y ancho útiles reales para el contenedor de texto (con 97% de margen de seguridad vertical)
     const maxAvailH = Math.max(20, (stageH - padTop - padBottom - tickerH) * 0.97)
@@ -735,15 +826,17 @@ export function SlidePreviewStage({
     body.style.overflow = origOverflow
     body.style.fontSize = `${targetPx}px`
 
+    setCachedFontFit(fitCacheKey, targetPx)
     setMeasuredFontSizePx((prev) => (prev === targetPx ? prev : targetPx))
   }, [
     currentSlide?.id,
     currentSlide?.imageUrl,
     slideLinesKey,
+    slideParallelKey,
     currentSlide?.sourceKind,
     currentSlide?.sourceTitle,
     theme.fontFamily,
-    theme.uppercase,
+    isUppercase,
     theme.fontScale,
     theme.autoFit,
     theme.paddingPct,
@@ -751,7 +844,7 @@ export function SlidePreviewStage({
     live.theme.tickerActive,
     live.theme.tickerText,
     live.theme.lowerThirds,
-    live.theme.textBoxBg,
+    theme.textBoxBg,
     live.theme.countdownEndIso,
     mode,
     compact,
@@ -948,6 +1041,7 @@ export function SlidePreviewStage({
             value={theme.background.value}
             blurPx={theme.bgBlur ?? 0}
             playing={theme.videoPlaying !== false}
+            compact={compact}
             muted={theme.videoMuted ?? true}
             loop={theme.videoLoop !== false}
             restartTrigger={theme.videoRestartTime}
@@ -972,6 +1066,7 @@ export function SlidePreviewStage({
             value={theme.background.value}
             blurPx={theme.bgBlur ?? 0}
             playing={theme.videoPlaying !== false}
+            compact={compact}
             muted={theme.videoMuted ?? true}
             loop={theme.videoLoop !== false}
             restartTrigger={theme.videoRestartTime}
@@ -1021,6 +1116,7 @@ export function SlidePreviewStage({
           <MotionVideoBackground
             value={currentSlide.imageUrl}
             playing={theme.videoPlaying !== false}
+            compact={compact}
             muted={theme.videoMuted ?? true}
             loop={theme.videoLoop !== false}
             restartTrigger={theme.videoRestartTime}

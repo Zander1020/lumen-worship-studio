@@ -8,6 +8,19 @@ export interface ChangelogRelease {
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '0.1.20',
+    date: '23 de Diciembre de 2026',
+    title: 'Aceleración Extrema para PCs de Bajos Recursos',
+    tagline: 'Listas de alabanzas virtualizadas, diapositivas externas sin carga base64 en RAM, arranque IPC en paralelo y motor gráfico ligero para cualquier computador.',
+    highlights: [
+      '⚡ Listas Virtualizadas (VirtualSongList): los catálogos con cientos o miles de alabanzas solo renderizan en pantalla las filas visibles, manteniendo desplazamiento y búsqueda instantáneos.',
+      '💾 Diapositivas PDF/PPTX Ultra Ligeras: las imágenes pesadas se almacenan en disco (_thumbs/) y se sirven por lumen-media:// en lugar de duplicar megabytes de base64 en JSON y memoria IPC.',
+      '🚀 Arranque en Paralelo y Zero-Clone: carga inicial agrupada con Promise.all, lecturas directas sin clonar en el proceso principal (peek) y memoización en useAppStatus.',
+      '🎬 Motor Motion Optimizado y Caché de Auto-Fit: menor resolución y capado inteligente de FPS en fondos animados (con pausa automática en segundo plano), miniaturas estáticas y caché LRU de Auto-Fit.',
+      '✨ Interfaz Fluida sin Bloqueos GPU: eliminación de filtros backdrop-filter: blur en modales y editor, más content-visibility: auto en filas de cronograma, versículos y diapositivas.'
+    ]
+  },
+  {
     version: '0.1.19',
     date: '17 de Noviembre de 2026',
     title: 'Sincronización Instantánea del Panel de Culto con Previsualización',

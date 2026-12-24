@@ -176,8 +176,7 @@ export function YoutubeDownloadModal({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-        backdropFilter: 'blur(4px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.84)',
         zIndex: 99999,
         display: 'flex',
         alignItems: 'center',

@@ -797,8 +797,7 @@ export function BiblePage({ app }: BiblePageProps) {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
-            backdropFilter: 'blur(3px)',
+            backgroundColor: 'rgba(0, 0, 0, 0.82)',
             zIndex: 99999,
             display: 'flex',
             alignItems: 'center',

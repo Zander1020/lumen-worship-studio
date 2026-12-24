@@ -140,4 +140,47 @@ describe('WorkspaceStore', () => {
       rmSync(tempDir, { recursive: true, force: true })
     }
   })
+
+  it('externaliza imágenes base64 de diapositivas a disco bajo _thumbs y limpia al eliminar', async () => {
+    const { mkdtempSync, existsSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'lumen-thumbs-'))
+    const workspaceJson = join(tempDir, 'workspace.json')
+
+    try {
+      const store = new WorkspaceStore(workspaceJson)
+      const tinyPngB64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+      const decks = store.savePresentation({
+        id: 'pdf-thumbs-1',
+        title: 'Sermon Domingo',
+        subtitle: '1 página · PDF',
+        kind: 'pdf',
+        slides: [
+          {
+            id: 's1',
+            sourceKind: 'custom',
+            sourceTitle: 'Sermon Domingo',
+            label: 'Página 1',
+            lines: [],
+            footer: '',
+            imageUrl: tinyPngB64,
+            mediaKind: 'image'
+          }
+        ]
+      })
+
+      const savedUrl = decks[0]?.slides[0]?.imageUrl ?? ''
+      expect(savedUrl.startsWith('lumen-media://local/')).toBe(true)
+
+      const thumbFile = join(tempDir, 'diapositivas', '_thumbs', 'pdf-thumbs-1', 'slide-1.png')
+      expect(existsSync(thumbFile)).toBe(true)
+
+      store.deletePresentation('pdf-thumbs-1')
+      expect(existsSync(join(tempDir, 'diapositivas', '_thumbs', 'pdf-thumbs-1'))).toBe(false)
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
 })

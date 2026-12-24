@@ -1,6 +1,6 @@
 # ESTADO ACTUAL Y MEMORIA DEL PROYECTO: LUMEN STUDIO
-**Fecha de corte:** 17 de Noviembre de 2026  
-**Última versión en desarrollo:** `v0.1.19` (previa publicada: `v0.1.18`)
+**Fecha de corte:** 23 de Diciembre de 2026  
+**Última versión en desarrollo:** `v0.1.20` (previa publicada: `v0.1.19`)
 **Repositorio GitHub:** [https://github.com/Zander1020/lumen-worship-studio](https://github.com/Zander1020/lumen-worship-studio)  
 **Release activo:** `v0.1.14` (incluye `latest.yml`, `Lumen-Studio-Setup-0.1.14.exe` y `Lumen-Studio-Setup-0.1.14.exe.blockmap`)  
 **Rama principal:** `main` (al día con `origin/main` y tags `v0.1.8`, `v0.1.9`, `v0.1.10`, `v0.1.11`, `v0.1.12` y `v0.1.13`)
@@ -170,3 +170,12 @@
 ### v0.1.19 — Sincronización del Panel de Culto con Previsualización
 - **Culto → Previsualización (`HolyricsLeftDock`, `App.tsx`, `HomePage.tsx`):** Al tocar cualquier canción u otro elemento en el panel izquierdo de Culto, se abre y selecciona de inmediato en el panel central de previsualización (`▣ PREVISUALIZACIÓN`) mostrando todas sus estrofas listas para proyectar, incluso si estabas en otra pestaña o sección.
 - **Verificación:** `npm run check` en verde (83/83 pruebas pasando).
+
+
+### v0.1.20 — Aceleración Extrema para PCs de Bajos Recursos
+- **Virtualización de listas (`VirtualSongList.tsx`, `HomePage.tsx`, `SongsPage.tsx`) y CSS (`app.css`):** Solo se renderizan las filas visibles de canciones + `overscan`, con altura fija de fila y `content-visibility: auto` en listas de playlist, diapositivas y versículos.
+- **Externalización de imágenes de diapositivas (`workspaceStore.ts`):** Las imágenes `data:image` de PDFs/PPTX se guardan en `diapositivas/_thumbs/<id>/` servidas por `lumen-media://` y se limpian al eliminar la presentación.
+- **Zero-Clone IPC y arranque por lote (`workspaceStore.ts`, `registerIpcHandlers.ts`, `useAppStatus.ts`):** Métodos `peekSongs`, `peekMedia`, `peekPresentations` y `peekSettings`, carga inicial en paralelo con `Promise.all` y memoización en `useAppStatus`.
+- **Motor `MotionVideoBackground` + Caché LRU Auto-Fit (`SlidePreviewStage.tsx`, `LiveDock.tsx`, `MediaPage.tsx`):** Capado a 20/30 fps, menor tamaño de lienzo (`192×108` estático, `384×216` cabina, `640×360` proyección), pausa con `document.hidden`, miniaturas estáticas y caché LRU (`160`) de Auto-Fit coalescida con `requestAnimationFrame`.
+- **Eliminación de `backdrop-filter: blur` en modales y editor** para evitar caídas de FPS en GPUs integradas, y script local `iniciar-prueba.bat` para pruebas rápidas.
+- **Verificación:** `npm run check` en verde (85/85 pruebas pasando).

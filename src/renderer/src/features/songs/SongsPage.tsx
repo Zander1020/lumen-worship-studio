@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/slideHelpers'
 import type { UseAppStatus } from '../../hooks/useAppStatus'
 import { ConfirmDeleteModal } from '../../components/ConfirmDeleteModal'
+import { VirtualSongList } from '../../components/VirtualSongList'
 
 export interface SongsPageProps {
   app: UseAppStatus
@@ -543,12 +544,14 @@ export function SongsPage({ app }: SongsPageProps) {
             <span>Acción</span>
           </div>
 
-          <ul
+          <VirtualSongList
+            as="ul"
+            items={filteredSongs}
+            rowHeight={36}
             className="hly-scroll-area"
-            aria-label="Lista de alabanzas"
+            ariaLabel="Lista de alabanzas"
             style={{ listStyle: 'none', margin: 0, padding: 0 }}
-          >
-            {filteredSongs.map((song) => {
+            renderItem={(song) => {
               const active = song.id === selectedSong?.id
               const isLive = live?.deckTitle === song.title
               return (
@@ -598,8 +601,8 @@ export function SongsPage({ app }: SongsPageProps) {
                   </div>
                 </li>
               )
-            })}
-          </ul>
+            }}
+          />
         </div>
 
         {/* COLUMNA DERECHA: ESTROFAS DE LA ALABANZA CON DOBLE CLIC Y SALTO POR FLECHAS */}

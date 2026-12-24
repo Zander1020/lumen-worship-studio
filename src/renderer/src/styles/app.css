@@ -497,6 +497,8 @@ body,
   border-radius: 5px;
   background: var(--bg);
   padding: 3px 5px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
 }
 
 .hly-playlist-row:hover {
@@ -811,6 +813,9 @@ body,
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg);
   padding: 2px 6px;
+  height: 36px;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .hly-song-grid-row:nth-child(even) {
@@ -1016,6 +1021,8 @@ body,
   font: inherit;
   text-align: left;
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
 }
 
 .hly-slide-row--no-tag {
@@ -1655,6 +1662,8 @@ textarea {
   border: 1px solid var(--border-subtle);
   background: var(--bg);
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .verse-row:hover {

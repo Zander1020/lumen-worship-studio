@@ -107,11 +107,11 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
     const request = parseProjectionLoadDeckRequest(payload)
     const curTheme = ctx.store.getLiveTheme()
     if (curTheme.background.category === 'Culto' || curTheme.background.id.startsWith('culto-') || curTheme.background.id.startsWith('img-')) {
-      const savedBg = ctx.workspace.getSettings().theme.background
+      const savedBg = ctx.workspace.peekSettings().theme.background
       if (savedBg.category !== 'Culto' && !savedBg.id.startsWith('culto-') && !savedBg.id.startsWith('img-')) {
         ctx.store.updateTheme({ background: savedBg })
       } else {
-        const defaultBg = ctx.workspace.listMedia().find((m) => m.category === 'Fondo' || m.id.startsWith('bg-'))
+        const defaultBg = ctx.workspace.peekMedia().find((m) => m.category === 'Fondo' || m.id.startsWith('bg-'))
         if (defaultBg) {
           ctx.store.updateTheme({ background: defaultBg })
         }
@@ -149,7 +149,7 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
 
   handle(IpcChannels.songsList, onlyMain, (payload) => {
     assertNoPayload(payload)
-    return ctx.workspace.listSongs()
+    return ctx.workspace.peekSongs()
   })
 
   handle(IpcChannels.songsUpsert, onlyMain, (payload) => {
@@ -208,7 +208,7 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
 
   handle(IpcChannels.scheduleList, onlyMain, (payload) => {
     assertNoPayload(payload)
-    return ctx.workspace.listSchedule()
+    return ctx.workspace.peekSchedule()
   })
 
   handle(IpcChannels.scheduleAdd, onlyMain, (payload) => {
@@ -235,7 +235,7 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
 
   handle(IpcChannels.mediaList, onlyMain, (payload) => {
     assertNoPayload(payload)
-    return ctx.workspace.listMedia()
+    return ctx.workspace.peekMedia()
   })
 
   handle(IpcChannels.mediaAdd, onlyMain, (payload) => {
@@ -308,7 +308,7 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
 
   handle(IpcChannels.slidesList, onlyMain, (payload) => {
     assertNoPayload(payload)
-    return ctx.workspace.listPresentations()
+    return ctx.workspace.peekPresentations()
   })
 
   handle(IpcChannels.slidesSave, onlyMain, (payload) => {
@@ -389,7 +389,7 @@ export function registerIpcHandlers(ctx: IpcContext): () => void {
 
   handle(IpcChannels.settingsGet, onlyMain, (payload) => {
     assertNoPayload(payload)
-    return ctx.workspace.getSettings()
+    return ctx.workspace.peekSettings()
   })
 
   handle(IpcChannels.settingsUpdate, onlyMain, (payload) => {

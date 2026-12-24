@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   AiSuggestionResult,
   AppSettings,
@@ -118,55 +118,51 @@ export function useAppStatus(): UseAppStatus {
   useEffect(() => {
     if (!api) return
     let active = true
-    api
-      .getStatus()
-      .then((initial) => {
-        if (active) setStatus(initial)
-      })
-      .catch((err: unknown) => {
-        if (active) setError(messageOf(err))
-      })
 
-    if (typeof api.listSongs === 'function') {
-      void api.listSongs().then((res) => {
-        if (active) setSongs(res)
-      })
-    }
-    if (typeof api.listSchedule === 'function') {
-      void api.listSchedule().then((res) => {
-        if (active) setSchedule(res)
-      })
-    }
-    if (typeof api.listMedia === 'function') {
-      void api.listMedia().then((res) => {
-        if (active) setMedia(res)
-      })
-    }
-    if (typeof api.listPresentations === 'function') {
-      void api.listPresentations().then((res) => {
-        if (active) setPresentations(res)
-      })
-    }
-    if (typeof api.listBibleBooks === 'function') {
-      void api.listBibleBooks().then((res) => {
-        if (active) setBibleBooks(res)
-      })
-    }
-    if (typeof api.listBibleVersions === 'function') {
-      void api.listBibleVersions().then((res) => {
-        if (active) setBibleVersions(res)
-      })
-    }
-    if (typeof api.getSettings === 'function') {
-      void api.getSettings().then((res) => {
-        if (active) setSettings(res)
-      })
-    }
-    if (typeof api.getRemoteInfo === 'function') {
-      void api.getRemoteInfo().then((res) => {
-        if (active) setRemoteInfo(res)
-      })
-    }
+    const statusPromise = api.getStatus().catch((err: unknown) => {
+      if (active) setError(messageOf(err))
+      return null
+    })
+    const songsPromise = typeof api.listSongs === 'function' ? api.listSongs().catch(() => null) : Promise.resolve(null)
+    const schedulePromise =
+      typeof api.listSchedule === 'function' ? api.listSchedule().catch(() => null) : Promise.resolve(null)
+    const mediaPromise = typeof api.listMedia === 'function' ? api.listMedia().catch(() => null) : Promise.resolve(null)
+    const presentationsPromise =
+      typeof api.listPresentations === 'function'
+        ? api.listPresentations().catch(() => null)
+        : Promise.resolve(null)
+    const bibleBooksPromise =
+      typeof api.listBibleBooks === 'function' ? api.listBibleBooks().catch(() => null) : Promise.resolve(null)
+    const bibleVersionsPromise =
+      typeof api.listBibleVersions === 'function'
+        ? api.listBibleVersions().catch(() => null)
+        : Promise.resolve(null)
+    const settingsPromise = typeof api.getSettings === 'function' ? api.getSettings().catch(() => null) : Promise.resolve(null)
+    const remoteInfoPromise =
+      typeof api.getRemoteInfo === 'function' ? api.getRemoteInfo().catch(() => null) : Promise.resolve(null)
+
+    void Promise.all([
+      statusPromise,
+      songsPromise,
+      schedulePromise,
+      mediaPromise,
+      presentationsPromise,
+      bibleBooksPromise,
+      bibleVersionsPromise,
+      settingsPromise,
+      remoteInfoPromise
+    ]).then(([st, sng, sch, med, pres, books, vers, cfg, rem]) => {
+      if (!active) return
+      if (st) setStatus(st)
+      if (sng) setSongs(sng)
+      if (sch) setSchedule(sch)
+      if (med) setMedia(med)
+      if (pres) setPresentations(pres)
+      if (books) setBibleBooks(books)
+      if (vers) setBibleVersions(vers)
+      if (cfg) setSettings(cfg)
+      if (rem) setRemoteInfo(rem)
+    })
 
     const unsubscribe = api.onStatusChanged((next) => {
       if (active) setStatus(next)
@@ -679,58 +675,114 @@ export function useAppStatus(): UseAppStatus {
     setNotice(null)
   }, [])
 
-  return {
-    status,
-    songs,
-    schedule,
-    media,
-    bibleBooks,
-    bibleVersions,
-    settings,
-    remoteInfo,
-    error,
-    notice,
-    busy,
-    bridgeAvailable: api !== undefined,
-    openProjection,
-    closeProjection,
-    loadProjectionDeck,
-    goToSlide,
-    setProjectionMode,
-    updateProjectionTheme,
-    upsertSong,
-    deleteSong,
-    parseRawLyrics,
-    importHolyricsCatalog,
-    getBibleChapter,
-    searchBible,
-    loadBibleBooks,
-    importBibleVersion,
-    deleteBibleVersion,
-    addScheduleItem,
-    removeScheduleItem,
-    moveScheduleItem,
-    clearSchedule,
-    addMedia,
-    deleteMedia,
-    openMediaFolder,
-    reloadMedia,
-    openBackgroundsFolder,
-    reloadBackgrounds,
-    getYoutubeInfo,
-    downloadYoutubeVideo,
-    cancelYoutubeDownload,
-    presentations,
-    savePresentation,
-    deletePresentation,
-    openSlidesFolder,
-    reloadSlides,
-    scanSlidesFolder,
-    startRemoteServer,
-    stopRemoteServer,
-    regenerateRemotePin,
-    suggestForTheme,
-    updateSettings,
-    clearNotice
-  }
+  return useMemo(
+    () => ({
+      status,
+      songs,
+      schedule,
+      media,
+      bibleBooks,
+      bibleVersions,
+      settings,
+      remoteInfo,
+      error,
+      notice,
+      busy,
+      bridgeAvailable: api !== undefined,
+      openProjection,
+      closeProjection,
+      loadProjectionDeck,
+      goToSlide,
+      setProjectionMode,
+      updateProjectionTheme,
+      upsertSong,
+      deleteSong,
+      parseRawLyrics,
+      importHolyricsCatalog,
+      getBibleChapter,
+      searchBible,
+      loadBibleBooks,
+      importBibleVersion,
+      deleteBibleVersion,
+      addScheduleItem,
+      removeScheduleItem,
+      moveScheduleItem,
+      clearSchedule,
+      addMedia,
+      deleteMedia,
+      openMediaFolder,
+      reloadMedia,
+      openBackgroundsFolder,
+      reloadBackgrounds,
+      getYoutubeInfo,
+      downloadYoutubeVideo,
+      cancelYoutubeDownload,
+      presentations,
+      savePresentation,
+      deletePresentation,
+      openSlidesFolder,
+      reloadSlides,
+      scanSlidesFolder,
+      startRemoteServer,
+      stopRemoteServer,
+      regenerateRemotePin,
+      suggestForTheme,
+      updateSettings,
+      clearNotice
+    }),
+    [
+      status,
+      songs,
+      schedule,
+      media,
+      bibleBooks,
+      bibleVersions,
+      settings,
+      remoteInfo,
+      error,
+      notice,
+      busy,
+      api,
+      openProjection,
+      closeProjection,
+      loadProjectionDeck,
+      goToSlide,
+      setProjectionMode,
+      updateProjectionTheme,
+      upsertSong,
+      deleteSong,
+      parseRawLyrics,
+      importHolyricsCatalog,
+      getBibleChapter,
+      searchBible,
+      loadBibleBooks,
+      importBibleVersion,
+      deleteBibleVersion,
+      addScheduleItem,
+      removeScheduleItem,
+      moveScheduleItem,
+      clearSchedule,
+      addMedia,
+      deleteMedia,
+      openMediaFolder,
+      reloadMedia,
+      openBackgroundsFolder,
+      reloadBackgrounds,
+      getYoutubeInfo,
+      downloadYoutubeVideo,
+      cancelYoutubeDownload,
+      presentations,
+      savePresentation,
+      deletePresentation,
+      openSlidesFolder,
+      reloadSlides,
+      scanSlidesFolder,
+      startRemoteServer,
+      stopRemoteServer,
+      regenerateRemotePin,
+      suggestForTheme,
+      updateSettings,
+      clearNotice
+    ]
+  )
 }

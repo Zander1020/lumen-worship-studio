@@ -1,4 +1,4 @@
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -83,7 +83,7 @@ export class WorkspaceStore {
     const loaded = this.loadFromDisk()
     this.songs = loaded?.songs ?? structuredClone([...DEFAULT_SONGS])
     this.schedule = loaded?.schedule ?? createDefaultSchedule()
-    this.presentations = loaded?.presentations ? structuredClone(loaded.presentations) : []
+    this.presentations = loaded?.presentations ?? []
     if (loaded?.media && loaded.media.length > 0) {
       const existingIds = new Set(loaded.media.map((m) => m.id))
       const missingDefaults = DEFAULT_MEDIA_BACKGROUNDS.filter((m) => !existingIds.has(m.id))
@@ -196,6 +196,9 @@ export class WorkspaceStore {
     if (this.syncPresentationsWithDisk()) {
       this.saveToDisk()
     }
+    if (this.externalizeAllPresentationImages()) {
+      this.saveToDisk()
+    }
 
     // Auto-cargar catálogo .mufl si está disponible y la base de datos sólo tiene las 5 canciones por defecto
     if (this.songs.length <= 5) {
@@ -245,6 +248,11 @@ export class WorkspaceStore {
 
   listSongs(): Song[] {
     return structuredClone(this.songs)
+  }
+
+  /** Lectura directa sin clonar (Electron IPC ya serializa entre procesos). */
+  peekSongs(): readonly Song[] {
+    return this.songs
   }
 
   upsertSong(input: SongInput): Song[] {
@@ -420,6 +428,11 @@ export class WorkspaceStore {
   listMedia(): MediaBackground[] {
     // Nunca devolver PDFs, PPTXs ni medios con diapositivas — esos van estrictamente en listPresentations()
     return structuredClone(this.media.filter((m) => !this.isDocument(m)))
+  }
+
+  /** Lectura directa sin clonar (Electron IPC ya serializa entre procesos). */
+  peekMedia(): MediaBackground[] {
+    return this.media.filter((m) => !this.isDocument(m))
   }
 
   addMedia(input: MediaBackgroundInput): MediaBackground[] {
@@ -740,6 +753,58 @@ export class WorkspaceStore {
     return structuredClone(this.presentations)
   }
 
+  /** Lectura directa sin clonar (Electron IPC ya serializa entre procesos). */
+  peekPresentations(): readonly PresentationDeck[] {
+    return this.presentations
+  }
+
+  /**
+   * Extrae imágenes base64 pesadas (`data:image/...`) de diapositivas PDF/PPTX a archivos
+   * locales bajo `diapositivas/_thumbs/<id>/` servidos por `lumen-media://`, evitando
+   * serializar y clonar decenas de MB en JSON/IPC cada vez que cambia una diapositiva.
+   */
+  private externalizeDeckSlideImages(deck: PresentationDeck): boolean {
+    if (!this.filePath || !this.slidesDir) return false
+    const safeDeckKey =
+      (deck.id || deck.title || 'deck').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'deck'
+    let changed = false
+    for (let idx = 0; idx < deck.slides.length; idx++) {
+      const slide = deck.slides[idx]
+      if (!slide?.imageUrl || !slide.imageUrl.startsWith('data:image/')) continue
+      try {
+        const comma = slide.imageUrl.indexOf(',')
+        if (comma === -1) continue
+        const header = slide.imageUrl.slice(0, comma).toLowerCase()
+        const b64 = slide.imageUrl.slice(comma + 1)
+        const ext = header.includes('png') ? '.png' : header.includes('webp') ? '.webp' : '.jpg'
+        const thumbsDir = join(this.slidesDir, '_thumbs', safeDeckKey)
+        if (!existsSync(thumbsDir)) {
+          mkdirSync(thumbsDir, { recursive: true })
+        }
+        const imgPath = join(thumbsDir, `slide-${idx + 1}${ext}`)
+        if (!existsSync(imgPath)) {
+          writeFileSync(imgPath, Buffer.from(b64, 'base64'))
+        }
+        slide.imageUrl = `lumen-media://local/${encodeURIComponent(imgPath.replace(/\\/g, '/'))}`
+        changed = true
+      } catch {
+        // Fallback silencioso manteniendo data URL si falla la escritura
+      }
+    }
+    return changed
+  }
+
+  private externalizeAllPresentationImages(): boolean {
+    if (!this.filePath || !this.slidesDir) return false
+    let changed = false
+    for (const deck of this.presentations) {
+      if (this.externalizeDeckSlideImages(deck)) {
+        changed = true
+      }
+    }
+    return changed
+  }
+
   savePresentation(deck: PresentationDeck): PresentationDeck[] {
     if (this.slidesDir && !existsSync(this.slidesDir)) {
       try {
@@ -779,6 +844,8 @@ export class WorkspaceStore {
       }
     }
 
+    this.externalizeDeckSlideImages(deck)
+
     const existingIdx = this.presentations.findIndex(
       (p) => p.id === deck.id || p.title.toLowerCase() === deck.title.toLowerCase()
     )
@@ -805,12 +872,26 @@ export class WorkspaceStore {
           console.warn('[WorkspaceStore] Error al borrar archivo de diapositiva:', err)
         }
       }
-      // 2. Si no tenía filePath o ya no está en esa ruta, comprobar si hay archivo en slidesDir con ese título
+      // 2. Borrar carpeta de miniaturas / imágenes cacheadas de la presentación si existe
+      if (this.filePath && this.slidesDir) {
+        const safeDeckKey =
+          (target.id || target.title || 'deck').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'deck'
+        const thumbsDir = join(this.slidesDir, '_thumbs', safeDeckKey)
+        if (existsSync(thumbsDir)) {
+          try {
+            rmSync(thumbsDir, { recursive: true, force: true })
+          } catch {
+            // ignore
+          }
+        }
+      }
+      // 3. Si no tenía filePath o ya no está en esa ruta, comprobar si hay archivo en slidesDir con ese título
       if (this.slidesDir && existsSync(this.slidesDir)) {
         try {
           const files = readdirSync(this.slidesDir)
           const cleanTitle = target.title.replace(/\.[^/.]+$/, '').toLowerCase().trim()
           for (const file of files) {
+            if (file === '_thumbs') continue
             const base = basename(file, extname(file)).toLowerCase().trim()
             if (base === cleanTitle || file.toLowerCase() === cleanTitle) {
               const fullP = join(this.slidesDir, file)
@@ -894,6 +975,9 @@ export class WorkspaceStore {
     if (this.syncPresentationsWithDisk()) {
       this.saveToDisk()
     }
+    if (this.externalizeAllPresentationImages()) {
+      this.saveToDisk()
+    }
     return this.listPresentations()
   }
 
@@ -965,6 +1049,11 @@ export class WorkspaceStore {
 
   getSettings(): AppSettings {
     return structuredClone(this.settings)
+  }
+
+  /** Lectura directa sin clonar (Electron IPC ya serializa entre procesos). */
+  peekSettings(): AppSettings {
+    return this.settings
   }
 
   updateSettings(patch: Partial<AppSettings>): AppSettings {

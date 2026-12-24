@@ -1,4 +1,4 @@
-﻿import { type ChangeEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type ChangeEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { HolyricsImportItem, MediaBackground, PresentationSlide, ScheduleItem, Song } from '../../../../shared/ipc'
 import {
   autoSplitLongStanzas,
@@ -15,6 +15,7 @@ import type { UseAppStatus } from '../../hooks/useAppStatus'
 import { BiblePage } from '../bible/BiblePage'
 import { ConfirmDeleteModal } from '../../components/ConfirmDeleteModal'
 import { MediaPreviewModal } from '../../components/MediaPreviewModal'
+import { VirtualSongList } from '../../components/VirtualSongList'
 import { YoutubeDownloadModal } from '../../components/YoutubeDownloadModal'
 
 export interface ScheduleSelectionRequest {
@@ -845,8 +846,12 @@ export function HomePage({ app, selectedScheduleRequest = null }: HomePageProps)
                 <span>Tono</span>
                 <span>Acción</span>
               </div>
-              <div className="hly-scroll-area" role="list">
-                {filteredSongs.map((song) => {
+              <VirtualSongList
+                items={filteredSongs}
+                rowHeight={36}
+                className="hly-scroll-area"
+                role="list"
+                renderItem={(song) => {
                   const isSelected = selectedSong?.id === song.id
                   const isLive = live?.deckTitle === song.title
                   return (
@@ -905,8 +910,8 @@ export function HomePage({ app, selectedScheduleRequest = null }: HomePageProps)
                       </div>
                     </div>
                   )
-                })}
-              </div>
+                }}
+              />
             </>
           )}
 
@@ -1628,7 +1633,7 @@ export function HomePage({ app, selectedScheduleRequest = null }: HomePageProps)
                             src={resolveMediaVideoUrl(slide.imageUrl)}
                             muted
                             playsInline
-                            preload="metadata"
+                            preload="none"
                             style={{ width: 54, height: 36, objectFit: 'cover', borderRadius: 4, border: '1px solid #444', background: '#000', flexShrink: 0 }}
                           />
                         ) : (

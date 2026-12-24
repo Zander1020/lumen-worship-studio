@@ -33,8 +33,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ media, onP
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.78)',
-        backdropFilter: 'blur(3px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.85)',
         zIndex: 99999,
         display: 'flex',
         alignItems: 'center',

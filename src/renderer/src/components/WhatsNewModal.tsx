@@ -97,8 +97,7 @@ export function WhatsNewModal({ onNavigateToAbout }: WhatsNewModalProps): React.
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.78)',
-        backdropFilter: 'blur(5px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.84)',
         zIndex: 99998,
         display: 'flex',
         alignItems: 'center',

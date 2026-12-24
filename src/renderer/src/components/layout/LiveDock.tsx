@@ -680,7 +680,7 @@ export function LiveDock({ app }: LiveDockProps) {
                       }}
                       title={`Fondo: ${item.name}`}
                     >
-                      {item.kind === 'video' && <MotionVideoBackground value={item.value} playing={false} />}
+                      {item.kind === 'video' && <MotionVideoBackground value={item.value} playing={false} compact />}
                       {item.kind === 'video' && (
                         <span
                           style={{

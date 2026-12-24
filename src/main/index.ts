@@ -145,7 +145,7 @@ function bootstrap(): void {
       // Generar siempre un PIN nuevo de 4 dígitos por seguridad cada vez que se abre la app
       const sessionPin = String(Math.floor(1000 + Math.random() * 9000))
       workspace.updateSettings({ remotePin: sessionPin })
-      const initialSettings = workspace.getSettings()
+      const initialSettings = workspace.peekSettings()
       store.updateLive({
         churchName: initialSettings.churchName,
         welcomeSubtitle: initialSettings.welcomeSubtitle,

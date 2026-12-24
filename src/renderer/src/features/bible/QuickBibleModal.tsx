@@ -281,8 +281,7 @@ export function QuickBibleModal({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(6, 8, 14, 0.78)',
-        backdropFilter: 'blur(4px)',
+        background: 'rgba(6, 8, 14, 0.85)',
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',

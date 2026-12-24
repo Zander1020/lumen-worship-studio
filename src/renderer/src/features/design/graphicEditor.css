@@ -268,7 +268,6 @@
   padding: 4px;
   gap: 4px;
   z-index: 100;
-  backdrop-filter: blur(8px);
 }
 
 .ge-zoom-btn {

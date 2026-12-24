@@ -95,12 +95,10 @@ export function MediaPage({ app }: MediaPageProps) {
       startIndex: 0,
       openWindow
     })
-    void app.updateProjectionTheme({
-      videoPlaying: true
-    })
-    void app.setProjectionMode('live')
-    if (openWindow && !app.status?.projection.windowOpen) {
-      void app.openProjection({ target: 'auto' })
+    if (isVid) {
+      void app.updateProjectionTheme({
+        videoPlaying: true
+      })
     }
   }
 
@@ -533,7 +531,7 @@ export function MediaPage({ app }: MediaPageProps) {
                     onDoubleClick={() => applyBackground(bg)}
                   >
                     <div className="media-card__swatch" style={{ ...swatchStyle, position: 'relative', overflow: 'hidden' }}>
-                      {bg.kind === 'video' && <MotionVideoBackground value={bg.value} playing={isActive} />}
+                      {bg.kind === 'video' && <MotionVideoBackground value={bg.value} playing={false} compact />}
                       {bg.kind === 'video' && (
                         <span className="badge" style={{ position: 'relative', zIndex: 1 }}>
                           🎬 VIDEO
